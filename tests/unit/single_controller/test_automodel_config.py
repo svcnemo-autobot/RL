@@ -92,7 +92,6 @@ def test_gym_allows_async_engine_to_be_enabled_during_setup(config):
         ("policy.sequence_packing.enabled", True),
         ("policy.dynamic_batching.enabled", True),
         ("policy.automodel_cfg.tensor_parallel_size", 2),
-        ("policy.automodel_cfg.context_parallel_size", 2),
         ("policy.automodel_cfg.dp_replicate_size", 2),
         ("policy.automodel_cfg.cpu_offload", True),
         ("policy.automodel_cfg.custom_parallel_plan", "my.plan"),
@@ -181,6 +180,30 @@ def test_streaming_rejects_independent_loss_normalization(config, option, value)
     config["async_rl"]["min_groups_for_streaming_train"] = 1
     config["loss_fn"][option] = value
     with pytest.raises(ValueError, match=r"loss_fn\.positive_example_nll_weight"):
+        check_unsupported_feature(
+            MasterConfig(**config), entrypoint=EntryPoint.SINGLE_CONTROLLER
+        )
+
+
+@pytest.mark.parametrize("streaming", [False, True], ids=["full_batch", "streaming"])
+def test_context_parallel_supported(config: dict[str, Any], streaming: bool) -> None:
+    config["policy"]["automodel_cfg"]["context_parallel_size"] = 2
+    if streaming:
+        config["async_rl"]["min_groups_for_streaming_train"] = 1
+    master = MasterConfig(**config)
+    check_unsupported_feature(master, entrypoint=EntryPoint.SINGLE_CONTROLLER)
+    validate_single_controller_config(master)
+
+
+@pytest.mark.parametrize("streaming", [False, True], ids=["full_batch", "streaming"])
+def test_context_parallel_rejects_router_replay(
+    config: dict[str, Any], streaming: bool
+) -> None:
+    config["policy"]["automodel_cfg"]["context_parallel_size"] = 2
+    config["policy"]["router_replay"] = {"enabled": True}
+    if streaming:
+        config["async_rl"]["min_groups_for_streaming_train"] = 1
+    with pytest.raises(ValueError, match=r"policy\.router_replay\.enabled"):
         check_unsupported_feature(
             MasterConfig(**config), entrypoint=EntryPoint.SINGLE_CONTROLLER
         )
