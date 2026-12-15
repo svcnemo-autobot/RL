@@ -4402,7 +4402,7 @@ def test_setup_rejects_data_plane_before_side_effects(mock_grpo_components, dp_c
 
     with (
         patch("nemo_rl.algorithms.grpo.Logger") as mock_logger,
-        pytest.raises(ValueError, match="run_grpo_single_controller.py"),
+        pytest.raises(ValueError, match="run_single_controller.py"),
     ):
         setup(master_config, MagicMock(), MagicMock(), None)
 
